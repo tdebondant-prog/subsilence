@@ -15,7 +15,7 @@ Tant que `config.js` est vide, chaque joueur ne voit que les scores de son tél�
    - Qui a accès : **Tout le monde**
 4. Clique sur **Déployer** et autorise l'accès à ton compte. Google affiche un avertissement : « Paramètres avancés » → « Accéder au projet ».
 5. Copie l'**URL de l'application Web** (elle se termine par `/exec`).
-6. Sur GitHub, ouvre `config.js` → crayon ✏️ → colle l'URL entre les guillemets de `scoresUrl` → **Commit changes**. Le jeu se met à jour en une minute environ.
+6. Sur GitHub, passe sur la branche **gh-pages** (c'est elle qui est publiée), ouvre `config.js` → crayon ✏️ → colle l'URL entre les guillemets de `scoresUrl` → **Commit changes**. Le jeu se met à jour en une minute environ.
 
 Chaque partie enregistrée ajoute une ligne dans l'onglet **Scores** : date, pseudo, Instagram (facultatif), score, code gagnant, durée, bande, et une colonne **Suspect** qui signale un score impossible au vu de la durée de la partie. Les scores suspects n'apparaissent pas dans le classement public.
 

@@ -1,0 +1,8 @@
+build/
+fonts/
+footage/
+chunks/
+__pycache__/
+*.mp4
+*.m4a
+*.wav

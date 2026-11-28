@@ -1,0 +1,38 @@
+name: Archive des scores
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      selftest:
+        description: "Tester ntfy.sh sur un sujet de test"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: scores
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Tester ntfy.sh
+        if: ${{ inputs.selftest }}
+        run: python3 tools/ntfy_selftest.py
+      - name: Récupérer les scores
+        run: python3 tools/archive_scores.py
+      - name: Enregistrer l'archive
+        run: |
+          if [ -n "$(git status --porcelain data)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data
+            git commit -m "Scores : archive automatique"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

@@ -5,5 +5,7 @@ window.SUBSILENCE = {
   ntfyTopic: "subsilence-vtp-211g2zmj6i",
   // Facultatif : URL d'application Web Google Apps Script (finit par /exec) pour garder les scores dans un Google Sheet.
   // Si elle est remplie, elle remplace ntfy (voir README.md).
-  scoresUrl: ""
+  scoresUrl: "",
+  // Archive automatique (GitHub Actions, toutes les 10 min environ) : garde les scores au-delà de 12 h.
+  archiveUrl: "https://raw.githubusercontent.com/tdebondant-prog/subsilence/main/data/scores.json"
 };

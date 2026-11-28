@@ -15,8 +15,9 @@ Les scores passent par **ntfy.sh**, un service gratuit qui ne demande aucun comp
 
 - **Recevoir chaque score en notification :** installe l'app **ntfy** (iOS ou Android), touche **+** et abonne-toi au sujet de `config.js`. Tu peux aussi ouvrir `https://ntfy.sh/<sujet>` dans un navigateur.
 - **Voir et exporter tous les scores :** ouvre la page orga (lien ci-dessus) → **Télécharger le CSV**.
-- **Attention : ntfy.sh garde les scores 12 h.** Télécharge le CSV à la fin de la soirée.
-- Le service gratuit limite le nombre d'envois par connexion. Si beaucoup de joueurs partagent le même Wi-Fi, certains envois peuvent échouer : le score reste alors sur le téléphone, et le joueur peut réessayer en 4G.
+- **Sauvegarde automatique :** toutes les 10 minutes environ, GitHub Actions récupère les nouveaux scores et les ajoute à `data/scores.csv` (à ouvrir avec Excel ou Google Sheets) et à `data/scores.json`. ntfy.sh efface les scores au bout de 12 h, mais l'archive les garde, et le classement du jeu continue de s'afficher.
+- **Réseau saturé :** si l'envoi échoue (Wi-Fi plein), le score est gardé sur le téléphone et renvoyé automatiquement toutes les 30 secondes, ou dès que le réseau revient.
+- Pour une nouvelle soirée : change le sujet `ntfyTopic` dans `config.js` et vide `data/scores.json` (mets `[]`).
 
 ## Désigner le gagnant
 

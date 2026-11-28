@@ -723,12 +723,20 @@ function renderBoard(el,list,hl){el.textContent='';
   if(!list.length){const li=document.createElement('li');li.className='empty';li.textContent='Pas encore de score : à toi de jouer !';el.appendChild(li);return;}
   for(const e of list){const li=document.createElement('li');if(hl&&e.name===hl.name&&e.score===hl.score)li.className='me';li.textContent=e.name;const sp=document.createElement('span');sp.textContent=e.score;li.appendChild(sp);el.appendChild(li);}}
 async function getJSONish(url,asText){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);try{const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return asText?await r.text():await r.json();}finally{clearTimeout(to);}}
+const ARCHIVE=String(CFG.archiveUrl||'').trim();
+async function archived(){if(!ARCHIVE)return [];const j=await getJSONish(ARCHIVE+(ARCHIVE.includes('?')?'&':'?')+'t='+Math.floor(Date.now()/60000));
+  return Array.isArray(j)?j.filter(e=>e&&typeof e.name==='string').map(e=>({id:String(e.id||''),score:Math.floor(+e.score)||0,dur:+e.dur||0,code:String(e.code||''),name:e.name.slice(0,16),time:+e.time||0})):[];}
 async function ntfyAll(){
+  const res=await Promise.allSettled([archived(),ntfyLive()]);
+  if(res[0].status==='rejected'&&res[1].status==='rejected')throw res[1].reason;
+  const map=new Map();let n=0;for(const r of res)for(const e of (r.value||[]))map.set(e.id||('x'+(n++)),e);
+  return [...map.values()];}
+async function ntfyLive(){
   const txt=await getJSONish(NTFY+TOPIC+'/json?poll=1&since=all',true),out=[];
   for(const ln of txt.split('\n')){if(!ln.trim())continue;let m;try{m=JSON.parse(ln);}catch(e){continue;}
     if(m.event!=='message'||typeof m.message!=='string')continue;
     const k=/^(\d+) pts · ([\d.]+) s · code ([A-Z0-9]{4,8}) · (.+)$/.exec(m.message.trim());if(!k)continue;
-    out.push({score:+k[1],dur:+k[2],code:k[3],name:k[4].slice(0,16),time:m.time||0});}
+    out.push({id:String(m.id||''),score:+k[1],dur:+k[2],code:k[3],name:k[4].slice(0,16),time:m.time||0});}
   return out;}
 function bestOf(all){const best={};for(const e of all){if(!plausible(e))continue;const key=e.name.toLowerCase();if(!best[key]||e.score>best[key].score)best[key]=e;}return Object.keys(best).map(k=>best[k]).sort((x,y)=>y.score-x.score);}
 async function fetchTop(){
@@ -757,14 +765,19 @@ $('sform').addEventListener('submit',async e=>{
     if(MODE==='sheet'){const r=await fetch(API,{method:'POST',body:JSON.stringify({name,insta,code:lastRun.code,score:lastRun.score,dur,dist:lastRun.dist,sticks:lastRun.sticks,crew:lastRun.crew,v:1})});
       let j=null;try{j=await r.json();}catch(_){}
       msg=j&&j.ok===false?"Le score n'a pas été accepté.":(j&&j.rank?'Tu es '+ordinal(j.rank)+' au classement de la soirée !':'Score enregistré pour la soirée.');}
-    if(MODE==='ntfy'){const r=await fetch(NTFY,{method:'POST',body:JSON.stringify({topic:TOPIC,title:name+' : '+lastRun.score+' pts',message:lastRun.score+' pts · '+dur+' s · code '+lastRun.code+' · '+name,tags:['trophy']})});
-      if(!r.ok)throw new Error('http '+r.status);
-      msg='Score enregistré pour la soirée.';
-      try{const top=bestOf(await ntfyAll());if(plausible({score:lastRun.score,dur}))msg='Tu es '+ordinal(top.filter(x=>x.score>lastRun.score&&x.name.toLowerCase()!==name.toLowerCase()).length+1)+' au classement de la soirée !';}catch(_){}}
+    if(MODE==='ntfy'){const pub={topic:TOPIC,title:name+' : '+lastRun.score+' pts',message:lastRun.score+' pts · '+dur+' s · code '+lastRun.code+' · '+name,tags:['trophy']};
+      if(await sendPub(pub)){msg='Score enregistré pour la soirée.';
+        try{const top=bestOf(await ntfyAll());if(plausible({score:lastRun.score,dur}))msg='Tu es '+ordinal(top.filter(x=>x.score>lastRun.score&&x.name.toLowerCase()!==name.toLowerCase()).length+1)+' au classement de la soirée !';}catch(_){}}
+      else{queuePub(pub);msg='Réseau saturé : ton score partira tout seul dès que ça passe (garde la page ouverte). Garde ton code !';}}
   }catch(err){msg='Pas de réseau pour l\'instant : réessaie dans un moment.';done=false;$('ssend').disabled=false;$('ssend').textContent='Réessayer';}
   $('sform').hidden=done;$('smsg').textContent=msg;$('scode').textContent=lastRun.code;$('scodew').hidden=!MODE||!done;$('sdone').hidden=false;
   refreshBoards({name,score:lastRun.score});
 });
+async function sendPub(pub){try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);const r=await fetch(NTFY,{method:'POST',body:JSON.stringify(pub),signal:ctl.signal});clearTimeout(to);return r.ok;}catch(e){return false;}}
+function queuePub(pub){const q=ls.get('vtp-pending',[]);q.push(pub);ls.set('vtp-pending',q.slice(-20));}
+let flushing=false;
+async function flushPending(){if(flushing||MODE!=='ntfy')return;const q=ls.get('vtp-pending',[]);if(!q.length)return;flushing=true;const left=[];for(const p of q){if(!(await sendPub(p)))left.push(p);}ls.set('vtp-pending',left);flushing=false;if(left.length<q.length)refreshBoards();}
+addEventListener('online',flushPending);setInterval(flushPending,30000);setTimeout(flushPending,4000);
 /* ---------- vue orga : lien du jeu + #orga ---------- */
 let orgaRows=[];
 async function loadOrga(){
@@ -772,7 +785,7 @@ async function loadOrga(){
   if(MODE!=='ntfy'){$('oinfo').textContent=MODE==='sheet'?'Les scores arrivent dans votre Google Sheet (onglet Scores).':'Aucun classement partagé n\'est configuré.';return;}
   $('oinfo').textContent='Chargement…';
   try{orgaRows=(await ntfyAll()).sort((x,y)=>y.score-x.score);}catch(e){$('oinfo').textContent='Impossible de joindre le serveur des scores. Réessaie.';return;}
-  $('oinfo').textContent=orgaRows.length+' partie'+(orgaRows.length>1?'s':'')+' enregistrée'+(orgaRows.length>1?'s':'')+'. Les lignes barrées sont des scores impossibles. Les scores restent 12 h sur le serveur : télécharge le CSV à la fin de la soirée. Notifications en direct : app ntfy, sujet « '+TOPIC+' ».';
+  $('oinfo').textContent=orgaRows.length+' partie'+(orgaRows.length>1?'s':'')+' enregistrée'+(orgaRows.length>1?'s':'')+'. Les lignes barrées sont des scores impossibles. Sauvegarde automatique sur GitHub environ toutes les 10 min (fichier data/scores.csv du dépôt). Notifications en direct : app ntfy, sujet « '+TOPIC+' ».';
   let rank=0;for(const e of orgaRows){const ok=plausible(e);if(ok)rank++;const tr=document.createElement('tr');if(!ok)tr.className='sus';
     for(const v of [ok?rank:'',e.name,e.score,e.code,Math.round(e.dur)+' s',e.time?new Date(e.time*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''] ){const td=document.createElement('td');td.textContent=v;tr.appendChild(td);}
     body.appendChild(tr);}}

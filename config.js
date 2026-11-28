@@ -1,6 +1,9 @@
 // Réglages du jeu Subsilence · Vide tes poches
-// Colle entre les guillemets l'URL de l'application web Google Apps Script (elle se termine par /exec).
-// Tant que c'est vide, les scores restent sur le téléphone de chaque joueur.
 window.SUBSILENCE = {
+  // Classement partagé sans compte : chaque score est publié sur ntfy.sh dans ce sujet (gardé 12 h par le serveur).
+  // Pour recevoir les scores en notification : app ntfy (iOS / Android) → s'abonner à ce sujet, ou https://ntfy.sh/subsilence-vtp-211g2zmj6i
+  ntfyTopic: "subsilence-vtp-211g2zmj6i",
+  // Facultatif : URL d'application Web Google Apps Script (finit par /exec) pour garder les scores dans un Google Sheet.
+  // Si elle est remplie, elle remplace ntfy (voir README.md).
   scoresUrl: ""
 };

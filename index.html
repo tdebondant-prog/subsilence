@@ -34,6 +34,13 @@
 .bh{font:800 15px system-ui,sans-serif;margin:14px 0 2px;color:#ffb46a}
 .board li.empty{list-style:none;margin-left:-26px;color:rgba(255,230,220,.65)}
 @media (max-width:420px){.row2{grid-template-columns:minmax(0,1fr)}}
+.row2.one{grid-template-columns:minmax(0,1fr)}
+.orga{max-height:calc(100% - 80px)}
+.scroll{overflow-x:auto;margin-top:10px}
+.otab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px}
+.otab th,.otab td{padding:6px;text-align:left;border-bottom:1px solid rgba(255,255,255,.12);white-space:nowrap}
+.otab th{color:#ffb46a;font-weight:800}
+.otab tr.sus td{color:rgba(255,255,255,.4);text-decoration:line-through}
 @media (max-width:520px){.panel{top:calc(60px + env(safe-area-inset-top,0px))}.maker{max-height:calc(100% - 70px)}}
 html,body{margin:0;height:100%;background:#0a0607;overflow:hidden;color:#fff}
 body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -112,12 +119,21 @@ input[type=range]{width:100%;accent-color:#ff4fb0;height:28px}
   <form id="sform" class="sform" autocomplete="off">
     <div class="row2"><input id="sname" maxlength="16" placeholder="Ton pseudo" aria-label="Ton pseudo"><input id="sinsta" maxlength="31" placeholder="@instagram (facultatif)" aria-label="Ton Instagram, facultatif"></div>
     <button class="go" id="ssend" type="submit">Enregistrer mon score</button>
-    <p class="small">Le meilleur score de la soirée gagne. Ton pseudo apparaît dans le classement ; ton Instagram reste privé et sert seulement à te prévenir si tu gagnes.</p>
+    <p class="small" id="snote">Le meilleur score de la soirée gagne. Ton pseudo apparaît dans le classement ; ton Instagram reste privé et sert seulement à te prévenir si tu gagnes.</p>
   </form>
   <div id="sdone" class="code" hidden><span id="smsg"></span><span id="scodew"><br>Ton code gagnant : <b id="scode"></b><br>Garde cet écran : si tu finis premier, montre ce code au stand pour récupérer ton lot.</span></div>
   <h3 class="bh" id="obh">Classement de la soirée</h3>
   <ol class="board" id="oboard"></ol>
   <div class="row"><button id="again" class="go" type="button">Rejouer</button><button id="team" class="go ghost" type="button">Changer la bande</button></div>
+</section>
+
+<section id="orga" class="panel orga" hidden>
+  <div class="logo">subsilence</div>
+  <h2>Scores de la soirée · orga</h2>
+  <p class="small" id="oinfo"></p>
+  <div class="row"><button id="orefresh" class="go sm ghost" type="button">Actualiser</button><button id="ocsv" class="go sm" type="button">Télécharger le CSV</button></div>
+  <div class="scroll"><table class="otab"><thead><tr><th>#</th><th>Pseudo</th><th>Score</th><th>Code</th><th>Durée</th><th>Heure</th></tr></thead><tbody id="obody"></tbody></table></div>
+  <button id="oclose" class="go ghost sm" type="button" style="margin-top:12px">Retour au jeu</button>
 </section>
 
 <section id="maker" class="panel maker" hidden>
@@ -698,15 +714,28 @@ $('psave').onclick=()=>{
 };
 
 /* ---------- scores de la soirée ---------- */
-const CFG=window.SUBSILENCE||{},API=String(CFG.scoresUrl||'').trim();
+const CFG=window.SUBSILENCE||{},API=String(CFG.scoresUrl||'').trim(),TOPIC=String(CFG.ntfyTopic||'').trim().replace(/[^\w-]/g,''),NTFY='https://ntfy.sh/';
+const MODE=API?'sheet':TOPIC?'ntfy':'';
 let runStart=0,lastRun=null;
 const ordinal=n=>n===1?'1er':n+'e';
+const plausible=e=>e.dur>0&&e.dur<3600&&e.score<=e.dur*260+300;
 function renderBoard(el,list,hl){el.textContent='';
   if(!list.length){const li=document.createElement('li');li.className='empty';li.textContent='Pas encore de score : à toi de jouer !';el.appendChild(li);return;}
   for(const e of list){const li=document.createElement('li');if(hl&&e.name===hl.name&&e.score===hl.score)li.className='me';li.textContent=e.name;const sp=document.createElement('span');sp.textContent=e.score;li.appendChild(sp);el.appendChild(li);}}
-async function fetchTop(){if(!API)return null;
-  try{const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);const r=await fetch(API+(API.includes('?')?'&':'?')+'top=10&t='+Date.now(),{signal:ctl.signal});clearTimeout(to);const j=await r.json();
-    if(j&&Array.isArray(j.top))return j.top.map(e=>({name:String(e.name).slice(0,16),score:Math.floor(+e.score)||0}));}catch(e){}
+async function getJSONish(url,asText){const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),9000);try{const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});if(!r.ok)throw new Error('http '+r.status);return asText?await r.text():await r.json();}finally{clearTimeout(to);}}
+async function ntfyAll(){
+  const txt=await getJSONish(NTFY+TOPIC+'/json?poll=1&since=all',true),out=[];
+  for(const ln of txt.split('\n')){if(!ln.trim())continue;let m;try{m=JSON.parse(ln);}catch(e){continue;}
+    if(m.event!=='message'||typeof m.message!=='string')continue;
+    const k=/^(\d+) pts · ([\d.]+) s · code ([A-Z0-9]{4,8}) · (.+)$/.exec(m.message.trim());if(!k)continue;
+    out.push({score:+k[1],dur:+k[2],code:k[3],name:k[4].slice(0,16),time:m.time||0});}
+  return out;}
+function bestOf(all){const best={};for(const e of all){if(!plausible(e))continue;const key=e.name.toLowerCase();if(!best[key]||e.score>best[key].score)best[key]=e;}return Object.keys(best).map(k=>best[k]).sort((x,y)=>y.score-x.score);}
+async function fetchTop(){
+  try{
+    if(MODE==='sheet'){const j=await getJSONish(API+(API.includes('?')?'&':'?')+'top=10&t='+Date.now());if(j&&Array.isArray(j.top))return j.top.map(e=>({name:String(e.name).slice(0,16),score:Math.floor(+e.score)||0}));}
+    if(MODE==='ntfy')return bestOf(await ntfyAll()).slice(0,10).map(e=>({name:e.name,score:e.score}));
+  }catch(e){}
   return null;}
 async function refreshBoards(hl){
   const loc=ls.get('vtp-board',[]).map(e=>({name:String(e.n),score:+e.s||0}));
@@ -714,28 +743,52 @@ async function refreshBoards(hl){
   $('tbh').textContent=$('obh').textContent=list?'Classement de la soirée':'Meilleurs scores sur ce téléphone';
   renderBoard($('tboard'),use.slice(0,5),hl);renderBoard($('oboard'),use.slice(0,10),hl);}
 function genCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=new Uint32Array(5);try{crypto.getRandomValues(r);}catch(e){for(let i=0;i<5;i++)r[i]=Math.floor(Math.random()*1e9);}let s='';for(let i=0;i<5;i++)s+=A[r[i]%A.length];return s;}
+if(MODE!=='sheet'){$('sinsta').hidden=true;$('sinsta').parentNode.classList.add('one');$('snote').textContent=MODE?'Le meilleur score de la soirée gagne : ton pseudo et ton score apparaissent dans le classement.':'Le score est gardé sur ce téléphone.';}
 $('sform').addEventListener('submit',async e=>{
   e.preventDefault();if(!lastRun||$('ssend').disabled)return;
-  const name=$('sname').value.trim().replace(/\s+/g,' ').slice(0,16);if(!name){$('sname').focus();$('sname').placeholder='Ton pseudo d\'abord';return;}
-  let insta=$('sinsta').value.trim().replace(/^@+/,'').replace(/[^\w.]/g,'').slice(0,30);insta=insta?'@'+insta:'';
+  const name=$('sname').value.replace(/[\r\n\t]/g,' ').trim().replace(/\s+/g,' ').slice(0,16);if(!name){$('sname').focus();$('sname').placeholder='Ton pseudo d\'abord';return;}
+  let insta=MODE==='sheet'?$('sinsta').value.trim().replace(/^@+/,'').replace(/[^\w.]/g,'').slice(0,30):'';insta=insta?'@'+insta:'';
   ls.set('vtp-name',name);
   if(!lastRun.code)lastRun.code=genCode();
   if(!lastRun.saved){const b=ls.get('vtp-board',[]);b.push({n:name,s:lastRun.score,id:Date.now()});b.sort((x,y)=>y.s-x.s);ls.set('vtp-board',b.slice(0,10));lastRun.saved=true;}
   $('ssend').disabled=true;$('ssend').textContent='Envoi…';
-  let msg='Score gardé sur ce téléphone.',done=true;
-  if(API){
-    try{const r=await fetch(API,{method:'POST',body:JSON.stringify({name,insta,code:lastRun.code,score:lastRun.score,dur:Math.round(lastRun.dur*10)/10,dist:lastRun.dist,sticks:lastRun.sticks,crew:lastRun.crew,v:1})});
+  let msg='Score gardé sur ce téléphone.',done=true;const dur=Math.round(lastRun.dur*10)/10;
+  try{
+    if(MODE==='sheet'){const r=await fetch(API,{method:'POST',body:JSON.stringify({name,insta,code:lastRun.code,score:lastRun.score,dur,dist:lastRun.dist,sticks:lastRun.sticks,crew:lastRun.crew,v:1})});
       let j=null;try{j=await r.json();}catch(_){}
       msg=j&&j.ok===false?"Le score n'a pas été accepté.":(j&&j.rank?'Tu es '+ordinal(j.rank)+' au classement de la soirée !':'Score enregistré pour la soirée.');}
-    catch(err){msg='Pas de réseau pour l\'instant : réessaie dans un moment.';done=false;$('ssend').disabled=false;$('ssend').textContent='Réessayer';}}
-  $('sform').hidden=done;$('smsg').textContent=msg;$('scode').textContent=lastRun.code;$('scodew').hidden=!API||!done;$('sdone').hidden=false;
+    if(MODE==='ntfy'){const r=await fetch(NTFY,{method:'POST',body:JSON.stringify({topic:TOPIC,title:name+' : '+lastRun.score+' pts',message:lastRun.score+' pts · '+dur+' s · code '+lastRun.code+' · '+name,tags:['trophy']})});
+      if(!r.ok)throw new Error('http '+r.status);
+      msg='Score enregistré pour la soirée.';
+      try{const top=bestOf(await ntfyAll());if(plausible({score:lastRun.score,dur}))msg='Tu es '+ordinal(top.filter(x=>x.score>lastRun.score&&x.name.toLowerCase()!==name.toLowerCase()).length+1)+' au classement de la soirée !';}catch(_){}}
+  }catch(err){msg='Pas de réseau pour l\'instant : réessaie dans un moment.';done=false;$('ssend').disabled=false;$('ssend').textContent='Réessayer';}
+  $('sform').hidden=done;$('smsg').textContent=msg;$('scode').textContent=lastRun.code;$('scodew').hidden=!MODE||!done;$('sdone').hidden=false;
   refreshBoards({name,score:lastRun.score});
 });
+/* ---------- vue orga : lien du jeu + #orga ---------- */
+let orgaRows=[];
+async function loadOrga(){
+  const body=$('obody');body.textContent='';
+  if(MODE!=='ntfy'){$('oinfo').textContent=MODE==='sheet'?'Les scores arrivent dans votre Google Sheet (onglet Scores).':'Aucun classement partagé n\'est configuré.';return;}
+  $('oinfo').textContent='Chargement…';
+  try{orgaRows=(await ntfyAll()).sort((x,y)=>y.score-x.score);}catch(e){$('oinfo').textContent='Impossible de joindre le serveur des scores. Réessaie.';return;}
+  $('oinfo').textContent=orgaRows.length+' partie'+(orgaRows.length>1?'s':'')+' enregistrée'+(orgaRows.length>1?'s':'')+'. Les lignes barrées sont des scores impossibles. Les scores restent 12 h sur le serveur : télécharge le CSV à la fin de la soirée. Notifications en direct : app ntfy, sujet « '+TOPIC+' ».';
+  let rank=0;for(const e of orgaRows){const ok=plausible(e);if(ok)rank++;const tr=document.createElement('tr');if(!ok)tr.className='sus';
+    for(const v of [ok?rank:'',e.name,e.score,e.code,Math.round(e.dur)+' s',e.time?new Date(e.time*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''] ){const td=document.createElement('td');td.textContent=v;tr.appendChild(td);}
+    body.appendChild(tr);}}
+function csvCell(v){v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"';}
+$('ocsv').onclick=()=>{const lines=[['Rang','Pseudo','Score','Code','Durée (s)','Heure','Suspect'].map(csvCell).join(';')];let rank=0;
+  for(const e of orgaRows){const ok=plausible(e);if(ok)rank++;lines.push([ok?rank:'',e.name,e.score,e.code,Math.round(e.dur),e.time?new Date(e.time*1000).toLocaleString('fr-FR'):'',ok?'':'oui'].map(csvCell).join(';'));}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv'}));a.download='subsilence-scores.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000);};
+$('orefresh').onclick=loadOrga;
+$('oclose').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);routeOrga();};
+function routeOrga(){const on=location.hash==='#orga';$('orga').hidden=!on;if(on){$('menu').hidden=true;$('over').hidden=true;loadOrga();}else if(st!=='play'&&$('maker').hidden){$('menu').hidden=st==='over';if(st==='over'&&overShown)$('over').hidden=false;}}
+addEventListener('hashchange',routeOrga);
 
 /* ---------- contrôles ---------- */
 const typing=e=>e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA');
 function jump(){initAudio();if(st==='play'){jumpBuf=.15;jumpHeld=true;}}
-function startKey(){if(!$('maker').hidden)return;if(st==='title'||(st==='over'&&overShown))start();}
+function startKey(){if(!$('maker').hidden||!$('orga').hidden)return;if(st==='title'||(st==='over'&&overShown))start();}
 addEventListener('keydown',e=>{
   if(typing(e))return;
   if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
@@ -760,7 +813,7 @@ addEventListener('resize',resize);
 
 resize();renderCrew();drawCrop();
 bubble('g','VIDE TES POCHES !',3,0);
-refreshBoards();setInterval(()=>{if(st==='title'&&!document.hidden)refreshBoards();},45000);
+refreshBoards();routeOrga();setInterval(()=>{if(st==='title'&&!document.hidden)refreshBoards();},45000);
 let last=performance.now();
 function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;try{update(dt);render3D();overlay();}catch(err){console.error(err);}requestAnimationFrame(frame);}
 requestAnimationFrame(frame);

@@ -577,7 +577,7 @@ def render(edl, args, TW, TH):
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{TW}x{TH}",
                             "-r", str(FPS), "-i", "-", "-i", audio, "-map", "0:v", "-map", "1:a",
                             "-c:v", "libx264", "-preset", args.x264_preset, "-crf", str(args.crf), "-profile:v", "high",
-                            "-maxrate", "24M", "-bufsize", "48M",
+                            "-maxrate", "16M", "-bufsize", "32M",
                             "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709",
                             "-color_trc", "bt709", "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "256k",
                             "-movflags", "+faststart", "-t", f"{total:.3f}", args.out], stdin=subprocess.PIPE)

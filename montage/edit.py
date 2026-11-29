@@ -399,12 +399,13 @@ class Titles:
             return self.cache[key]
         im = self._canvas(self.TW, self.TH)
         logo = Image.fromarray(self.logo(sub))
-        im.alpha_composite(logo, (0, int(self.TH * .26)))
+        im.alpha_composite(logo, (0, int(self.TH * (.26 if (lines or thanks) else .38))))
         d = ImageDraw.Draw(im)
         ft = self.font("Inter-Light.ttf", 62)
-        tw = d.textlength(thanks, font=ft)
         y = self.TH * .26 + 470 * self.k
-        d.text(((self.TW - tw) / 2, y), thanks, font=ft, fill=INK + (255,))
+        if thanks:
+            tw = d.textlength(thanks, font=ft)
+            d.text(((self.TW - tw) / 2, y), thanks, font=ft, fill=INK + (255,))
         fl = self.font("SpaceMono-Regular.ttf", 38)
         y += 120 * self.k
         for ln in lines:
@@ -606,6 +607,8 @@ def render(edl, args, TW, TH):
     if ig:
         end_lines += ["", ig]
     thanks = args.thanks or f"merci {brief.get('orga') or 'subsilence'}"
+    if args.carton == "logo":  # carton de fin sobre : logo et date seulement
+        end_lines, thanks = [], ""
     enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{TW}x{TH}",
                             "-r", str(FPS), "-i", "-", "-i", audio, "-map", "0:v", "-map", "1:a",
                             "-c:v", "libx264", "-preset", args.x264_preset, "-crf", str(args.crf), "-profile:v", "high",
@@ -768,6 +771,8 @@ def main():
     ap.add_argument("--tags", help="annotations des clips (DJ, type de plan, plans forts)")
     ap.add_argument("--format", default="9x16", choices=["9x16", "16x9", "4x5", "1x1"])
     ap.add_argument("--thanks", default="")
+    ap.add_argument("--carton", choices=["complet", "logo"], default="complet",
+                    help="carton de fin : logo, date, remerciements et line-up (complet) ou logo et date (logo)")
     ap.add_argument("--tz", type=float, default=1.0, help="décalage horaire local, en heures (Paris en hiver : 1)")
     ap.add_argument("--seed", type=int, default=28)
     ap.add_argument("--crf", type=int, default=17)

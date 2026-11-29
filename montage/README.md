@@ -6,8 +6,8 @@ Un reel vertical de 80 s environ (1080×1920, 30 i/s) monté à partir des vidé
 
 Page de dépôt : https://claude.ai/artifact/2BARJB6K2WszS9sRZkN1EC (privée, ouverte avec le compte Claude qui l'a créée).
 
-- Sur le Samsung, ouvre le lien en Wi-Fi, téléphone branché et écran allumé.
-- Touche **Choisir les vidéos dans la galerie**, puis Galerie. Fais un appui long sur une vidéo, puis coche toutes celles de la soirée. Les vidéos prises hors de la soirée restent décochées : la page lit l'heure dans le nom du fichier Samsung (`20261128_231500.mp4`).
+- Sur le Samsung, ouvre le lien **dans Chrome**, pas dans l'app Claude : l'app ne transmet pas plusieurs fichiers à la fois. Reste en Wi-Fi, téléphone branché et écran allumé.
+- Touche **Choisir dans Mes fichiers**, ouvre DCIM puis Camera, et touche **Tout**. La page ignore les photos et décoche les vidéos prises hors de la soirée : elle lit l'heure dans le nom du fichier Samsung (`20261128_231500.mp4`). Tu peux aussi passer par la galerie, par groupes d'une trentaine : chaque groupe s'ajoute à la liste.
 - Remplis le **line-up avec les horaires**. Chaque vidéo est alors rattachée au DJ qui jouait à ce moment-là.
 - Touche **Envoyer**. Les vidéos partent en qualité d'origine, en morceaux de 19 Mio. Si la connexion coupe, rouvre la page et choisis à nouveau les mêmes vidéos : celles déjà parties ne sont pas renvoyées.
 - La page garde 1 Go à la fois. Quand ce lot est plein, Claude récupère les vidéos et libère la place, puis tu touches de nouveau **Envoyer**.

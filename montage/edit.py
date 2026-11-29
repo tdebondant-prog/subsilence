@@ -139,7 +139,7 @@ def parse_lineup(brief):
         dj = (r.get("dj") or "").strip()
         if not dj:
             continue
-        item = {"dj": dj, "start": r.get("start") or "", "end": r.get("end") or ""}
+        item = {"dj": dj, "start": r.get("start") or "", "end": r.get("end") or "", "label": r.get("label") or ""}
         if base and item["start"] and item["end"]:
             def at(hm):
                 h, m = map(int, hm.split(":"))
@@ -228,11 +228,23 @@ def chapters(grid, lineup, clips, beat):
         keep = sorted(djs, key=lambda d: -cnt[d["dj"]])[:maxn]
         djs = [d for d in djs if d in keep]
         print(f"note : {len(lineup)} DJ pour {nb} mesures, chapitres pour {len(djs)} d'entre eux")
+    # durée de chaque chapitre selon la matière filmée (racine du nombre de vidéos), en phrases de 2 mesures,
+    # calée sur les débuts de section quand une frontière tombe à moins de 2 mesures
+    cnt = [max(1, sum(c["dj"] == d["dj"] for c in clips)) ** .5 for d in djs]
+    cum = np.concatenate([[0], np.cumsum(cnt)]) / sum(cnt) * nb
+    bounds = sorted({int(round((sec["start"] - a) / bar)) for sec in grid["sections"] if a <= sec["start"] <= b})
+    edges = [0]
+    for k in range(1, len(djs)):
+        e = int(round(cum[k] / 2)) * 2
+        near = [x for x in bounds if abs(x - cum[k]) <= 2]
+        if near:
+            e = min(near, key=lambda x: abs(x - cum[k]))
+        edges.append(min(max(e, edges[-1] + 4), nb - 4 * (len(djs) - k)))
+    edges.append(nb)
     out = []
-    edges = [int(round(nb * k / len(djs) / 2)) * 2 for k in range(len(djs) + 1)]
     for k, d in enumerate(djs):
-        out.append({"dj": d["dj"], "t0": a + edges[k] * bar, "t1": a + edges[k + 1] * bar,
-                    "label": f"{d['start']} — {d['end']}" if d.get("start") and d.get("end") else "live"})
+        label = d.get("label") or (f"{d['start']} — {d['end']}" if d.get("start") and d.get("end") else "live")
+        out.append({"dj": d["dj"], "t0": a + edges[k] * bar, "t1": a + edges[k + 1] * bar, "label": label})
     return out
 
 

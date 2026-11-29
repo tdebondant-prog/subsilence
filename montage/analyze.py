@@ -42,7 +42,8 @@ def probe(path):
     num, den = (v.get("avg_frame_rate") or "30/1").split("/")
     fps = float(num) / float(den) if float(den) else 30.0
     dur = float(j["format"].get("duration") or v.get("duration") or 0)
-    return {"width": w, "height": h, "fps": round(fps, 3), "duration": dur, "codec": v.get("codec_name"),
+    ctime = (j["format"].get("tags", {}) or {}).get("creation_time", "")
+    return {"creation_time": ctime, "width": w, "height": h, "fps": round(fps, 3), "duration": dur, "codec": v.get("codec_name"),
             "pix_fmt": v.get("pix_fmt"), "transfer": v.get("color_transfer", ""), "primaries": v.get("color_primaries", ""),
             "has_audio": a is not None}
 

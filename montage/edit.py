@@ -38,7 +38,7 @@ MARGIN = 1.12  # marge de cadre pour les zooms
 # motifs de coupe par phrase de 2 mesures (8 temps). Nombre = plan de n temps,
 # "S1"/"S2" = saccade (le même fragment répété) sur 1 ou 2 temps.
 PATTERNS = {
-    "intro": [[8]],
+    "intro": [[4, 4]],
     "groove": [[4, 4], [4, 4], [4, 2, 2], [2, 2, 2, 1, 1]],
     "main": [[2, 2, 2, 2], [2, 1, 1, 2, 2], [2, 2, 2, 2], [2, 2, 1, 1, "S2"]],
     "main2": [[2, 1, 1, 2, 2], [2, 2, 1, 1, "S2"]],
@@ -120,6 +120,9 @@ def local_dt(clip, tz_offset_h):
     m = NAME_TS.search(clip["file"])
     if m:
         return datetime(*map(int, m.groups()))
+    ct = clip.get("creation_time") or ""
+    if ct[:4].isdigit() and not ct.startswith("1970"):  # heure de prise de vue (UTC) inscrite par le téléphone
+        return datetime.strptime(ct[:19], "%Y-%m-%dT%H:%M:%S") + timedelta(hours=tz_offset_h)
     if clip.get("capturedMs"):
         return datetime.utcfromtimestamp(clip["capturedMs"] / 1000) + timedelta(hours=tz_offset_h)
     return None
@@ -159,6 +162,9 @@ def assign(clips, lineup, tags, tz):
         c["hero"] = bool(t.get("hero"))
         c["fit"] = bool(t.get("fit"))
         c["pref"] = t.get("windows", [])
+        c["prefer"] = t.get("prefer", [])
+        c["avoid"] = t.get("avoid", [])
+        c["excl"] = t.get("exclude", [])
         if c["dj"] is None and c["dt"]:
             for r in lineup:
                 if "s" in r and r["s"] <= c["dt"] < r["e"]:
@@ -269,6 +275,8 @@ def choose(slots, clips, chaps, seed, afps):
                 sc = sc + .25 * (cm[starts + L] - cm[starts]) / L
             for a, b in used[c["file"]]:
                 sc = np.where((starts < b) & (starts + L > a), sc - 2.5, sc)
+            for a, b in c["excl"]:  # passages gâchés (main devant l'objectif, coup de téléphone)
+                sc = np.where((starts < b * afps) & (starts + L > a * afps), sc - 3, sc)
             for a, b in c["pref"]:
                 sc = np.where((starts >= a * afps) & (starts + L <= b * afps), sc + .6, sc)
             k = int(np.argmax(sc))
@@ -281,6 +289,10 @@ def choose(slots, clips, chaps, seed, afps):
                 v += .4
             if c["hero"] and s["sec"] in ("intro", "break", "outro"):
                 v += .8
+            if s["sec"] in c["prefer"]:
+                v += 1.0
+            if s["sec"] in c["avoid"]:
+                v -= 2.0
             v -= .9 * abs(c["tf"] - target)
             v -= .7 * uses[c["file"]]
             if prev == c["file"]:
@@ -412,10 +424,10 @@ def luts(look, gain):
     y = 0.5 + (y - 0.5) * con
     y = 1 / (1 + np.exp(-(y - .5) * 4.2))
     y = (y - y.min()) / (y.max() - y.min())
-    y = .025 + y * .955  # noirs légèrement relevés, hautes lumières adoucies
+    y = .012 + y * .968  # noirs à peine relevés, hautes lumières adoucies
     r, g, b = y.copy(), y.copy(), y.copy()
     if look in ("warm", "punch"):
-        r = r + .035 * np.sin(np.pi * x) + .02 * x
+        r = r + .015 * np.sin(np.pi * x) + .01 * x
         b = b - .05 * x ** 1.5 + .012 * (1 - x) ** 4
         g = g + .008 * np.sin(np.pi * x)
     lut = np.stack([r, g, b], -1)
@@ -435,7 +447,7 @@ class Look:
         for _ in range(10):
             g = rng.normal(0, 1, (TH // 2, TW // 2)).astype(np.float32)
             g = cv2.resize(cv2.GaussianBlur(g, (0, 0), .8), (TW, TH), interpolation=cv2.INTER_LINEAR)
-            self.grain.append((g / g.std() * 4.5)[..., None])
+            self.grain.append((g / g.std() * 3.5)[..., None])
         self.rng = rng
 
     def apply(self, f, look, gain, sat_override=None):
@@ -508,6 +520,14 @@ def read_frames(path, s, n, TW, TH):
     while len(fr) < n:  # plan trop court : on tient la dernière image
         fr = np.concatenate([fr, fr[-1:]])
     return fr[:n]
+
+
+def shot_gain(img):
+    """Exposition égalisée d'un plan à l'autre, sans brûler les éclairages rouges de club."""
+    sm = img[::4, ::4]
+    g = cv2.cvtColor(np.ascontiguousarray(sm), cv2.COLOR_RGB2GRAY).mean()
+    v = sm.max(axis=2).mean()
+    return float(np.clip(min((74 / max(g, 8)) ** .55, (150 / max(v, 8)) ** .5), .85, 1.5))
 
 
 def place(img, TW, TH, z, jolt=(0, 0)):
@@ -603,7 +623,7 @@ def render(edl, args, TW, TH):
         else:
             fr = read_frames(path, s, n, TW, TH)
             seq = [(f, False) for f in fr]
-        gain = float(np.clip((86 / max(s["bright"], 8)) ** .55, .8, 1.75))
+        gain = shot_gain(base[0] if "stutter" in s else fr[0])
         zdir = -zdir
         for j, (img, unit_start) in enumerate(seq):
             t = (f0 + j) / FPS

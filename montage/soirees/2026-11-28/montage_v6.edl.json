@@ -1567,19 +1567,19 @@
    "dj": "Ilie",
    "t0": 7.68,
    "t1": 23.04,
-   "label": "live"
+   "label": ""
   },
   {
    "dj": "Mateba",
    "t0": 23.04,
    "t1": 38.4,
-   "label": "live"
+   "label": ""
   },
   {
    "dj": "Nicu",
    "t0": 38.4,
    "t1": 69.12,
-   "label": "live"
+   "label": ""
   }
  ],
  "brief": {
@@ -1588,19 +1588,19 @@
     "dj": "Ilie",
     "start": "13:00",
     "end": "13:55",
-    "label": "live"
+    "label": ""
    },
    {
     "dj": "Mateba",
     "start": "13:55",
     "end": "15:05",
-    "label": "live"
+    "label": ""
    },
    {
     "dj": "Nicu",
     "start": "15:05",
     "end": "18:00",
-    "label": "live"
+    "label": ""
    }
   ],
   "music": "original",

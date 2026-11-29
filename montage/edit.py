@@ -139,7 +139,7 @@ def parse_lineup(brief):
         dj = (r.get("dj") or "").strip()
         if not dj:
             continue
-        item = {"dj": dj, "start": r.get("start") or "", "end": r.get("end") or "", "label": r.get("label") or ""}
+        item = {"dj": dj, "start": r.get("start") or "", "end": r.get("end") or "", "label": r.get("label")}
         if base and item["start"] and item["end"]:
             def at(hm):
                 h, m = map(int, hm.split(":"))
@@ -243,7 +243,9 @@ def chapters(grid, lineup, clips, beat):
     edges.append(nb)
     out = []
     for k, d in enumerate(djs):
-        label = d.get("label") or (f"{d['start']} — {d['end']}" if d.get("start") and d.get("end") else "live")
+        # label au-dessus du nom : celui du brief s'il est donné (même vide), sinon les horaires du set
+        label = d["label"] if d.get("label") is not None else (
+            f"{d['start']} — {d['end']}" if d.get("start") and d.get("end") else "")
         out.append({"dj": d["dj"], "t0": a + edges[k] * bar, "t1": a + edges[k + 1] * bar, "label": label})
     return out
 
@@ -379,7 +381,8 @@ class Titles:
         d = ImageDraw.Draw(im)
         x0 = 80 * self.k
         d.rectangle([x0, 32 * self.k, x0 + 56 * self.k, 39 * self.k], fill=NEON + (255,))
-        d.text((x0 + 72 * self.k, 12 * self.k), label, font=fs, fill=LAMP + (255,))
+        if label:
+            d.text((x0 + 72 * self.k, 12 * self.k), label, font=fs, fill=LAMP + (255,))
         sh = self._canvas(self.TW, 260 * self.k)
         ImageDraw.Draw(sh).text((x0 + 3 * self.k, 64 * self.k + 4 * self.k), txt, font=f, fill=(0, 0, 0, 170))
         sh = sh.filter(ImageFilter.GaussianBlur(6 * self.k))

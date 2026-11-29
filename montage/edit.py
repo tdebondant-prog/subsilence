@@ -581,7 +581,7 @@ def build_audio(grid, music, out_wav, slots, footage, intro_amb=True):
         last = "[mx]"
     else:
         last = "[m]"
-    fc.append(f"{last}loudnorm=I=-14:TP=-1:LRA=11,aresample=48000[out]")
+    fc.append(f"{last}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[out]")
     cmd = ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(fc), "-map", "[out]",
            "-t", f"{total:.3f}", "-c:a", "pcm_s24le", out_wav]
     try:

@@ -74,12 +74,14 @@ Les flashs sont limités à trois dans tout le montage, pour rester confortables
 ## La musique
 
 - **original** (par défaut) : `compose_track.py` compose un morceau raw minimal / micro house à 126 BPM. Il comprend un kick rond, des charleys shufflées, un rimshot, des micro-percussions, une basse roulante, des stabs dub avec delay et une nappe sur le break. Tout est synthétisé, sans sample : le morceau est libre de droits et Instagram ne coupera pas le son.
+- **rominimal** : `compose_rominimal.py` compose une variante à 124 BPM, plus hypnotique, dans l'esprit de la minimale roumaine : kick rond, shuffle marqué, congas et rimshots en contretemps, clics en polyrythmie, basse qui glisse, voix hachées, accord dub à long écho, break sans montée. C'est le son du montage du 28/11.
 - **dj** : un morceau envoyé depuis la page. `edit.py --music morceau.wav` (sans `--grid`) estime le tempo et choisit l'extrait le plus dense. À faire seulement avec l'accord du DJ.
 - **live** : le son des vidéos elles-mêmes, possible mais souvent saturé en club.
 
 ## Fichiers
 
 - `compose_track.py` : le morceau original et sa grille rythmique.
+- `compose_rominimal.py` : la variante rominimal (124 BPM).
 - `assemble.py` : recolle les vidéos envoyées en morceaux.
 - `analyze.py` : analyse des vidéos et planches contact.
 - `edit.py` : choix des plans, étalonnage, titres et rendu.
